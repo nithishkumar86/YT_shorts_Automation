@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="#14213D"/>
+  <circle cx="900" cy="300" r="420" fill="#2563EB" opacity="0.18"/>
+  <rect x="90" y="1180" width="140" height="18" rx="9" fill="#2563EB"/>
+  <text x="90" y="1400" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="190" fill="#F4EDE1">CLAUDE</text>
+  <text x="90" y="1590" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="190" fill="#2563EB">.MD</text>
+  <text x="90" y="1760" font-family="Arial, sans-serif" font-weight="700" font-size="54" fill="#F4EDE1" opacity="0.6">SAMPLE THUMBNAIL</text>
+</svg>

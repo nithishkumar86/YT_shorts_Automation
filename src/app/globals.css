@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* Palette matches the videos. */
+@theme {
+  --color-cream: #f4ede1;
+  --color-cream-deep: #eae0cf;
+  --color-paper: #fbf7f0;
+  --color-ink: #1f1a14;
+  --color-ink-soft: #5b5247;
+  --color-ink-faint: #8a7f72;
+  --color-clay: #c2562f;
+  --color-clay-dark: #a4441f; /* clay for small text on cream (AA contrast) */
+  --color-tag-blue: #2563eb;
+  --color-tag-green: #15803d;
+}
+
+@theme inline {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
+}
+
+::selection {
+  background: var(--color-clay);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-tag-blue);
+  outline-offset: 2px;
+}
+
+/* Spoken script: keep the line breaks the narrator used. */
+.script-text {
+  white-space: pre-line;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
