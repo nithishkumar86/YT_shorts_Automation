@@ -12,6 +12,10 @@ every request, so a new Short shows up on the next page load, with no redeploy.
 Daily run ──► custom_youtube_mcp ──► Supabase (shorts, content_plan, bucket "shorts") ──► this website (read-only)
 ```
 
+> **Writing Shorts:** the MCP server `custom_youtube_mcp` (Supabase Edge Function) is in
+> `supabase/functions/custom-youtube-mcp/`. See its [README](supabase/functions/custom-youtube-mcp/README.md)
+> for deploying it and connecting Claude Code.
+
 ## 1. Set up Supabase (once, by hand in the SQL Editor)
 
 Run these files in order: **Supabase dashboard → SQL Editor → New query → paste → Run**.
