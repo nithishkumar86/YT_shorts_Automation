@@ -6,9 +6,10 @@ export interface SupabaseConfig {
 }
 
 /**
- * Supabase settings (server-side only, never sent to the browser).
- * Only the publishable/anon key belongs here: it can read published Shorts
- * and nothing else. Never put a secret or service-role key in the website.
+ * Supabase settings for the PAGES (server-side only, never sent to the browser).
+ * Pages use the publishable/anon key: it can read published Shorts and
+ * nothing else. The secret key (SUPABASE_SECRET_KEY) is read only by the
+ * /api/mcp route (src/lib/mcp/server.ts), never by pages.
  *
  * Returns null in development when nothing is configured, so the site can be
  * previewed with sample data. In production a missing value is an error.

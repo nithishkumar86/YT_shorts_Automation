@@ -24,6 +24,10 @@ services:
       # NEVER the secret / service_role key.
       - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
+      # The SECRET key (sb_secret_...), used ONLY by the /api/mcp endpoint
+      # (custom_youtube_mcp) to store new Shorts. Pages never read it.
+      - key: SUPABASE_SECRET_KEY
+        sync: false
       # Public address of the site, e.g. https://30-days-of-claude-code.onrender.com
       # or your custom domain. Used for canonical links, Open Graph and the sitemap.
       - key: SITE_URL

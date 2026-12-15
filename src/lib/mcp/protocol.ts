@@ -84,7 +84,13 @@ async function handleMessage(
       return rpcResult(id, {});
     case "tools/list":
       return rpcResult(id, {
-        tools: tools.map(({ handler: _handler, ...t }) => t),
+        tools: tools.map((t) => ({
+          name: t.name,
+          ...(t.title ? { title: t.title } : {}),
+          description: t.description,
+          inputSchema: t.inputSchema,
+          ...(t.annotations ? { annotations: t.annotations } : {}),
+        })),
       });
     case "tools/call": {
       const name = params.name;
@@ -99,7 +105,15 @@ async function handleMessage(
       } catch (err) {
         if (err instanceof ToolError) return rpcResult(id, textResult(`Error: ${err.message}`, true));
         console.error(`[mcp] tool ${tool.name} failed:`, err);
-        return rpcResult(id, textResult(`Error: ${tool.name} failed unexpectedly. See the function logs.`, true));
+        const reason = err instanceof Error ? err.message : String(err);
+        return rpcResult(
+          id,
+          textResult(
+            `Error: ${tool.name} failed unexpectedly (${reason}). It is safe to retry; if it keeps failing, ` +
+              "check the server logs on Render.",
+            true,
+          ),
+        );
       }
     }
     default:

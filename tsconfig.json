@@ -37,8 +37,6 @@
     "**/*.mts"
   ],
   "exclude": [
-    "node_modules",
-    "supabase/functions",
-    "tests/mcp"
+    "node_modules"
   ]
 }

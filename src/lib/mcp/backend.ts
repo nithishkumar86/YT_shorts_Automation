@@ -1,9 +1,13 @@
-// Supabase implementation of the Backend used by the tools.
-// Runs inside the Edge Function with the service-role key (server side only).
+import "server-only";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { ToolError } from "./protocol";
+import { BUCKET, type Backend, type PlanRow, type ShortRow, type StoredFile } from "./tools";
 
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
-import { ToolError } from "./mcp.ts";
-import { BUCKET, type Backend, type PlanRow, type ShortRow, type StoredFile } from "./tools.ts";
+/*
+ * Supabase implementation of the MCP Backend. Uses the SECRET key, so it can
+ * write. Only the /api/mcp route imports this; pages keep using the
+ * publishable key (src/lib/supabase.ts).
+ */
 
 const SHORT_COLUMNS =
   "id, day_number, publish_date, slug, title, description, template, script, source_url, video_url, " +
@@ -24,12 +28,12 @@ function check(what: string, error: DbError): void {
 }
 
 function normalize(row: unknown): ShortRow {
-  const r = row as unknown as ShortRow;
+  const r = row as ShortRow;
   return { ...r, duration_s: r.duration_s == null ? null : Number(r.duration_s) };
 }
 
-export function createSupabaseBackend(url: string, serviceKey: string): Backend {
-  const sb: SupabaseClient = createClient(url, serviceKey, {
+export function createSupabaseBackend(url: string, secretKey: string): Backend {
+  const sb: SupabaseClient = createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const storage = sb.storage.from(BUCKET);
@@ -91,7 +95,7 @@ export function createSupabaseBackend(url: string, serviceKey: string): Backend 
         .select(SHORT_COLUMNS)
         .single();
       check("Saving the Short", error);
-      return normalize(data!);
+      return normalize(data);
     },
 
     async updateShort(slug, patch) {

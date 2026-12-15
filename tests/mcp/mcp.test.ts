@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { handleMcpHttp, type ToolDefinition } from "../../supabase/functions/custom-youtube-mcp/mcp.ts";
+import { handleMcpHttp, type ToolDefinition } from "../../src/lib/mcp/protocol";
 import {
   buildTools,
   type Backend,
   type PlanRow,
   type ShortRow,
   type StoredFile,
-} from "../../supabase/functions/custom-youtube-mcp/tools.ts";
+} from "../../src/lib/mcp/tools";
 
 // ---------------------------------------------------------------------------
 // In-memory fake of Supabase (storage + tables)
@@ -78,7 +78,7 @@ const INFO = { name: "custom_youtube_mcp", version: "1.0.0" };
 
 async function rpc(tools: ToolDefinition[], body: unknown, method = "POST") {
   const res = await handleMcpHttp(
-    new Request("https://x/custom-youtube-mcp", {
+    new Request("https://x/api/mcp", {
       method,
       headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
       body: method === "POST" ? JSON.stringify(body) : undefined,
@@ -175,8 +175,51 @@ describe("publishing flow", () => {
     expect(r.data.folder).toBe("2026-12-16-plan-mode");
     expect(r.data.video.path).toBe("2026-12-16-plan-mode/video.mp4");
     expect(r.data.commands[0]).toContain('-H "Content-Type: video/mp4"');
-    expect(r.data.commands[0]).toContain("--upload-file video.mp4");
+    expect(r.data.commands[0]).toContain('--upload-file "video.mp4"');
     expect(r.data.commands[1]).toContain('-H "Content-Type: image/png"');
+    expect(r.data.commands[0]).not.toContain("--fail-with-body");
+  });
+
+  it("puts the real local file names into the commands, and rejects unsafe paths", async () => {
+    const r = await call(tools, "create_upload_urls", {
+      publish_date: "2026-12-15",
+      slug: "agentic-loop",
+      video_file: "D:/my shorts/agentic_loop.mp4",
+      thumbnail_file: "agentic_loop_thumbnail_FINAL.png",
+    });
+    // Stored names never change; only the local side does.
+    expect(r.data.video.path).toBe("2026-12-15-agentic-loop/video.mp4");
+    expect(r.data.commands[0]).toContain('--upload-file "D:/my shorts/agentic_loop.mp4"');
+    expect(r.data.commands[1]).toContain('--upload-file "agentic_loop_thumbnail_FINAL.png"');
+
+    const bad = await call(tools, "create_upload_urls", {
+      publish_date: "2026-12-15",
+      slug: "agentic-loop",
+      video_file: 'x.mp4" && rm -rf / "',
+    });
+    expect(bad.isError).toBe(true);
+  });
+
+  it("still reports success when only the plan update fails", async () => {
+    fb.upload("2026-12-16-plan-mode");
+    fb.backend.upsertPlan = async () => {
+      throw new Error("duplicate key value violates unique constraint");
+    };
+    const r = await call(tools, "publish_short", SHORT);
+    expect(r.isError).toBe(false);
+    expect(r.data.ok).toBe(true);
+    expect(r.data.warning).toContain("marking day 1 as done");
+    expect(fb.shorts.get("plan-mode")!.status).toBe("published");
+  });
+
+  it("explains unexpected failures and says they are safe to retry", async () => {
+    fb.backend.listShorts = async () => {
+      throw new Error("fetch failed");
+    };
+    const r = await call(tools, "list_shorts", {});
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("fetch failed");
+    expect(r.text).toContain("safe to retry");
   });
 
   it("refuses to publish before the files are uploaded", async () => {

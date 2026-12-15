@@ -47,3 +47,8 @@ next-env.d.ts
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/
+
+# local video files (uploaded through the MCP, not stored in git)
+/*.mp4
+/*.mov
+/*.png

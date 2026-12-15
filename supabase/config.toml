@@ -1,6 +1,0 @@
-# Supabase CLI settings for this repo (only what is needed to deploy the MCP).
-project_id = "youtube_shorts"
-
-[functions.custom-youtube-mcp]
-# No authentication: Claude connects without a Supabase token.
-verify_jwt = false

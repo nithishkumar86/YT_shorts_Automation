@@ -1,8 +1,8 @@
 // The custom_youtube_mcp tools. Pure logic: all storage and database access
-// goes through the Backend interface, so this file runs in Deno (the Edge
-// Function) and in Node (the tests) alike.
+// goes through the Backend interface (Supabase in production, an in-memory
+// fake in the tests).
 
-import { textResult, ToolError, type ToolDefinition } from "./mcp.ts";
+import { textResult, ToolError, type ToolDefinition } from "./protocol";
 
 // ---------------------------------------------------------------------------
 // Types shared with the database (see supabase/migrations/0001_init.sql)
@@ -142,6 +142,22 @@ function httpsUrl(args: Record<string, unknown>, key: string) {
     throw new ToolError(`"${key}" must be an https:// URL.`);
   }
   return u;
+}
+
+/** A local file path for the curl command (any OS). Quotes would break the command, so refuse them. */
+function localPathArg(args: Record<string, unknown>, key: string) {
+  const p = str(args, key, { max: 1000 });
+  if (p === undefined) return undefined;
+  if (/["\r\n`$]/.test(p)) throw new ToolError(`"${key}" must not contain quotes, $, backticks or line breaks.`);
+  return p;
+}
+
+/** curl upload command that works in bash, zsh, PowerShell 7 and cmd (curl.exe). */
+export function uploadCommand(file: string, contentType: string, signedUrl: string): string {
+  return (
+    `curl -sS -X PUT -H "Content-Type: ${contentType}" -H "x-upsert: true" ` +
+    `--upload-file "${file}" -w "\\nHTTP %{http_code}\\n" "${signedUrl}"`
+  );
 }
 
 export function addDays(date: string, days: number): string {
@@ -293,14 +309,23 @@ export function buildTools(backend: Backend, opts: ToolOptions = {}): ToolDefini
     name: "create_upload_urls",
     title: "Get upload links for a Short",
     description:
-      "Step 1 of publishing. Returns two one-time upload links (valid 2 hours) for the Short's video.mp4 and " +
-      "thumbnail.png in Supabase Storage, plus the exact curl commands. Run both commands from the folder that " +
-      "holds the files (each file must be under 50 MB), then call publish_short.",
+      "Step 1 of publishing. Returns two one-time upload links (valid 2 hours) for the Short's video (MP4) and " +
+      "thumbnail (PNG) in Supabase Storage, plus the exact curl commands to run. Pass the local file paths so the " +
+      "commands are ready to run as-is. Each file must be under 50 MB. Then call publish_short. Safe to call again " +
+      "(e.g. if the links expired); re-uploading replaces the files.",
     inputSchema: {
       type: "object",
       properties: {
         publish_date: { type: "string", format: "date", description: "IST date of the Short, YYYY-MM-DD." },
         slug: { type: "string", pattern: SLUG_RE.source, description: 'URL name, e.g. "plan-mode".' },
+        video_file: {
+          type: "string",
+          description: 'Local path of the MP4, e.g. "D:/shorts/day1/video.mp4". Default: video.mp4',
+        },
+        thumbnail_file: {
+          type: "string",
+          description: 'Local path of the PNG thumbnail. Default: thumbnail.png',
+        },
       },
       required: ["publish_date", "slug"],
       additionalProperties: false,
@@ -308,6 +333,8 @@ export function buildTools(backend: Backend, opts: ToolOptions = {}): ToolDefini
     handler: async (args) => {
       const date = dateArg(args, "publish_date", true)!;
       const slug = slugArg(args);
+      const videoFile = localPathArg(args, "video_file") ?? VIDEO_FILE;
+      const thumbFile = localPathArg(args, "thumbnail_file") ?? THUMB_FILE;
       const folder = folderFor(date, slug);
       const [video, thumb] = await Promise.all([
         backend.createSignedUpload(`${folder}/${VIDEO_FILE}`),
@@ -319,11 +346,11 @@ export function buildTools(backend: Backend, opts: ToolOptions = {}): ToolDefini
         max_file_size_mb: 50,
         video: { path: video.path, upload_url: video.signedUrl, content_type: "video/mp4" },
         thumbnail: { path: thumb.path, upload_url: thumb.signedUrl, content_type: "image/png" },
-        commands: [
-          `curl --fail-with-body -sS -X PUT -H "Content-Type: video/mp4" -H "x-upsert: true" --upload-file ${VIDEO_FILE} "${video.signedUrl}"`,
-          `curl --fail-with-body -sS -X PUT -H "Content-Type: image/png" -H "x-upsert: true" --upload-file ${THUMB_FILE} "${thumb.signedUrl}"`,
-        ],
-        next_step: `After both uploads succeed, call publish_short with publish_date "${date}" and slug "${slug}".`,
+        commands: [uploadCommand(videoFile, "video/mp4", video.signedUrl), uploadCommand(thumbFile, "image/png", thumb.signedUrl)],
+        how_to_check:
+          'Each command must print "HTTP 200" (the body contains "Key"). On Windows PowerShell 5 type curl.exe ' +
+          "instead of curl.",
+        next_step: `After both uploads print HTTP 200, call publish_short with publish_date "${date}" and slug "${slug}".`,
       });
     },
   };
@@ -446,22 +473,30 @@ export function buildTools(backend: Backend, opts: ToolOptions = {}): ToolDefini
       };
       const saved = await backend.upsertShort(row);
 
-      // 4. Keep the plan in step.
+      // 4. Keep the plan in step. Never fails the publish: the Short is already saved.
+      let planWarning: string | undefined;
       if (status === "published" && day >= 1) {
-        const plan = await backend.getPlanDay(day);
-        await backend.upsertPlan([
-          {
-            day_number: day,
-            publish_date: plan?.publish_date ?? date,
-            topic: plan?.topic ?? title,
-            template: plan?.template ?? template,
-            status: "done",
-          },
-        ]);
+        try {
+          const plan = await backend.getPlanDay(day);
+          await backend.upsertPlan([
+            {
+              day_number: day,
+              publish_date: plan?.publish_date ?? date,
+              topic: plan?.topic ?? title,
+              template: plan?.template ?? template,
+              status: "done",
+            },
+          ]);
+        } catch (err) {
+          planWarning = `The Short is published, but marking day ${day} as done in the plan failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`;
+        }
       }
 
       return textResult({
         ok: true,
+        ...(planWarning ? { warning: planWarning } : {}),
         action: existing ? "updated" : "created",
         ...shortSummary(saved, siteUrl),
         video_url: saved.video_url,
