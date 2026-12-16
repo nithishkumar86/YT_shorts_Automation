@@ -87,6 +87,7 @@ Notes:
 |---|---|
 | `/` | Latest Short (player, title, description, YouTube link), then the 6 before it |
 | `/days` | Day 1–30 grid. Published days show a card; upcoming days show "Coming {date}". |
+| `/thumbnails` | Every published day's thumbnail (9:16, full image) with a Download button; same order as `/days` |
 | `/shorts/{slug}` | Player, Day N of 30, description, script, docs source, prev/next, VideoObject JSON-LD |
 | `/about` | About the series and the subscribe link |
 | `/sitemap.xml`, `/robots.txt` | SEO |

@@ -10,6 +10,7 @@ import {
 import { pickPlayer, youtubeEmbedUrl, youtubeWatchUrl } from "../src/lib/player";
 import { buildSchedule } from "../src/lib/schedule";
 import { templateInfo } from "../src/lib/templates";
+import { thumbnailDayLabel, thumbnailFileName } from "../src/lib/thumbnails";
 import type { PlanDay, Short } from "../src/lib/types";
 
 function short(day: number, overrides: Partial<Short> = {}): Short {
@@ -67,6 +68,19 @@ describe("format", () => {
     // 20:00 UTC on 15 Dec is 01:30 on 16 Dec in India.
     expect(todayIST(new Date("2026-12-15T20:00:00Z"))).toBe("2026-12-16");
     expect(todayIST(new Date("2026-12-15T18:00:00Z"))).toBe("2026-12-15");
+  });
+});
+
+describe("thumbnails", () => {
+  it("labels Day 0 as Bonus", () => {
+    expect(thumbnailDayLabel(0)).toBe("Bonus");
+    expect(thumbnailDayLabel(1)).toBe("Day 1");
+    expect(thumbnailDayLabel(30)).toBe("Day 30");
+  });
+
+  it("names the downloaded file after the day and slug", () => {
+    expect(thumbnailFileName(1, "output-styles")).toBe("day-1-output-styles-thumbnail.png");
+    expect(thumbnailFileName(0, "agentic-loop")).toBe("day-0-agentic-loop-thumbnail.png");
   });
 });
 
